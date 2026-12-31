@@ -5,15 +5,16 @@
 import { _electron as electron } from 'playwright-core'
 import { spawn } from 'node:child_process'
 import http from 'node:http'
+import os from 'node:os'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PROFILES_STORAGE_KEY = 'fingerpoint-detect-profiles-v1'
-const DIRECT_KEY = 'sk-test-direct-agent-canary-0001'
-const PROFILE_KEY = 'sk-test-profile-agent-canary-0002'
-const DESKTOP_KEY = 'sk-test-desktop-agent-canary-0003'
+const DIRECT_KEY = 'test-only-fake-direct-key-0001'
+const PROFILE_KEY = 'test-only-fake-profile-key-0002'
+const DESKTOP_KEY = 'test-only-fake-desktop-key-0003'
 const ALL_CANARIES = [DIRECT_KEY, PROFILE_KEY, DESKTOP_KEY]
 const TARGET_MODEL = 'qwen3.8-max-0902'
 
@@ -138,10 +139,8 @@ await new Promise(resolve => mock.listen(0, '127.0.0.1', resolve))
 const mockBase = `http://127.0.0.1:${mock.address().port}/v1`
 const mockErrBase = `http://127.0.0.1:${mock.address().port}/err401/v1`
 
-const userData = path.join(root, 'tests', 'output', `agent-http-ud-${Date.now()}`)
-const mcpStore = path.join(root, 'tests', 'output', `agent-mcp-ud-${Date.now()}`)
-fs.mkdirSync(userData, { recursive: true })
-fs.mkdirSync(mcpStore, { recursive: true })
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'dubias-agent-http-'))
+const mcpStore = fs.mkdtempSync(path.join(os.tmpdir(), 'dubias-agent-mcp-'))
 
 const packagedExe = process.env.DUBIAS_EXE
 const resolvedExe = packagedExe ? path.resolve(root, packagedExe) : ''
@@ -479,8 +478,9 @@ try {
   for (const child of mcpChildren) { try { if (!child.killed) child.kill('SIGKILL') } catch { /* ignore */ } }
   mock.closeAllConnections?.()
   mock.close()
+  await new Promise(r => setTimeout(r, 500))
   for (const dir of [userData, mcpStore]) {
-    try { fs.rmSync(dir, { recursive: true, force: true }) } catch { /* ignore */ }
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 400 }) } catch { /* 尽力清理 */ }
   }
 }
 

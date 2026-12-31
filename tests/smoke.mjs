@@ -3,6 +3,7 @@
 // 说明：--no-sandbox 仅用于在受限的 CI / 沙箱环境中启动测试实例；正常安装版由系统沙箱保护。
 import { _electron as electron } from 'playwright-core'
 import http from 'node:http'
+import os from 'node:os'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,8 +18,8 @@ const bankParts = dataManifest['bank_index.json'].parts.map((p) => fs.readFileSy
 const bankIndex = JSON.parse(new TextDecoder().decode(decompress(Buffer.concat(bankParts))))
 const MODEL_COUNT = bankIndex.models.length
 const outDir = path.join(root, 'tests', 'output')
-// 每次运行使用全新的用户数据目录，确保“首次启动”状态可重复。
-const userData = path.join(outDir, `smoke-userdata-${Date.now()}`)
+// 每次运行使用全新的用户数据目录（放在系统临时目录，避免浏览器缓存残留进仓库目录），确保“首次启动”状态可重复。
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'dubias-smoke-'))
 fs.mkdirSync(outDir, { recursive: true })
 
 const fixture = JSON.parse(fs.readFileSync(path.join(root, 'tests', 'fixtures', 'replies.json'), 'utf8'))
@@ -303,7 +304,7 @@ try {
   check('高级设置可再次收起', (await advanced.getAttribute('aria-expanded')) === 'false')
 
   await page.locator('#api-base-url').fill(`http://127.0.0.1:${port}/v1`)
-  await page.locator('#api-key').fill('sk-smoke-test-key')
+  await page.locator('#api-key').fill('test-only-fake-smoke-key-0004')
   await page.getByRole('button', { name: '获取模型列表' }).click()
   await page.locator('text=已获取 2 个模型').first().waitFor({ timeout: 15000 })
   const option = page.getByRole('option', { name: 'mock-model-a' })
@@ -318,7 +319,7 @@ try {
   const apiResult = await page.locator('.fp-custom-result-list').first().innerText()
   check('主进程网络桥：3 次流式 SSE 请求均到达模拟接口', serverHits.completions === 3, `completions=${serverHits.completions}`)
   check('流式解析 + 自动验证得出排名', apiResult.includes(MODEL), apiResult.replace(/\s+/g, ' ').slice(0, 140))
-  check('请求携带 Authorization 头', /^Bearer sk-smoke-test-key$/.test(serverHits.lastHeaders?.authorization ?? ''))
+  check('请求携带 Authorization 头', /^Bearer test-only-fake-smoke-key-0004$/.test(serverHits.lastHeaders?.authorization ?? ''))
   await shot('05-api-result.png')
 
   // 4.5 网络桥排障与安全跳转：错误详情透传、同源跳转跟随、跨源跳转防密钥泄露、Request 输入兼容
@@ -412,7 +413,7 @@ try {
   await page.getByRole('button', { name: '包含 API Key 导出', exact: true }).click()
   await page.waitForFunction(() => typeof window.__exportText === 'string' && window.__exportText.length > 0, null, { timeout: 8000 })
   const exportedWithKey = JSON.parse(await page.evaluate(() => window.__exportText))
-  check('明确选择包含 API Key 时导出文件保留完整密钥', exportedWithKey.apiKey === 'sk-smoke-test-key', `len=${(exportedWithKey.apiKey || '').length}`)
+  check('明确选择包含 API Key 时导出文件保留完整密钥', exportedWithKey.apiKey === 'test-only-fake-smoke-key-0004', `len=${(exportedWithKey.apiKey || '').length}`)
 
   // 多语言桌面化与繁体分支：繁体新手指引/页脚/窗口按钮用繁体，英文帮助文案不残留 Connection 代理措辞
   async function switchLocaleByStorage(localeId) {
@@ -491,7 +492,7 @@ try {
   await page.locator('#api-base-url').waitFor({ state: 'visible', timeout: 10000 })
   const persistBase = `http://127.0.0.1:${port}/v1`
   await page.locator('#api-base-url').fill(persistBase)
-  await page.locator('#api-key').fill('sk-draft-autosave-canary')
+  await page.locator('#api-key').fill('test-only-fake-draft-key-0005')
   await page.locator('#api-model').fill('draft-model-xyz')
   await page.waitForTimeout(500)
   const savedProfilesRaw = await page.evaluate(() => localStorage.getItem('fingerpoint-detect-profiles-v1'))
@@ -520,7 +521,7 @@ try {
     apiKey: await page.locator('#api-key').inputValue(),
     model: await page.locator('#api-model').inputValue(),
   }
-  check('重启后未手动保存的接口地址、API Key、模型自动恢复', restoredDraft.baseUrl === persistBase && restoredDraft.apiKey === 'sk-draft-autosave-canary' && restoredDraft.model === 'draft-model-xyz', JSON.stringify(restoredDraft))
+  check('重启后未手动保存的接口地址、API Key、模型自动恢复', restoredDraft.baseUrl === persistBase && restoredDraft.apiKey === 'test-only-fake-draft-key-0005' && restoredDraft.model === 'draft-model-xyz', JSON.stringify(restoredDraft))
   check('重启全程无页面错误', problems.length === 0, problems.slice(0, 3).join(' | '))
 } catch (error) {
   check('测试流程未中断', false, error.message)
@@ -529,6 +530,9 @@ try {
   if (app) await app.close().catch(() => {})
   mock.close()
   crossServer.close()
+  // Windows 下 Electron 退出后部分缓存文件句柄释放略有延迟，使用内置重试清理测试专用用户目录。
+  await new Promise(r => setTimeout(r, 500))
+  try { fs.rmSync(userData, { recursive: true, force: true, maxRetries: 6, retryDelay: 400 }) } catch { /* 尽力清理 */ }
 }
 
 const failed = summary.filter((s) => !s.ok)

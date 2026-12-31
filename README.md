@@ -149,7 +149,7 @@ DUBIAS_EXE=release/win-unpacked/Dubias.exe node tests/agent-api-mcp.mjs   # 对�
 
 - 冒烟测试会在本机随机端口启动**模拟 API 接口**（列出模型、同源/跨站 307 跳转、SSE 流式返回夹具回答）和一个用于接收跨站跳转探测的第二监听端口，不会访问任何外部服务，也不需要真实密钥；
 - 导出配置测试用脚本桩替换 `window.showSaveFilePicker`，直接校验写出的 JSON 内容，不会弹出系统另存对话框；草稿恢复测试会把应用正常关闭并用同一个测试用户数据目录重新启动一次；
-- 测试全部在 `tests/output/` 下使用独立的用户数据目录，不会读写本机正式安装版的配置（`%APPDATA%\Dubias`）；`tests/output/` 已在 `.gitignore` 中忽略；
+- 测试的用户数据目录统一创建在系统临时目录（`os.tmpdir()`）并在结束时自动清理，不会读写本机正式安装版的配置（`%APPDATA%\Dubias`）；测试截图保存在已被 `.gitignore` 忽略的 `tests/output/`；
 - `tests/fixtures/replies.json` 是从上游参考样本中截取的少量数字序列，仅用于验证打分链路；
 - 测试启动参数带有 `--no-sandbox`，用于在受限的 CI / 沙箱环境中运行测试实例；正式安装版保留 Electron 的完整沙箱。本机运行 Electron 测试前若环境变量 `ELECTRON_RUN_AS_NODE` 被设置，测试脚本会自动移除它。
 

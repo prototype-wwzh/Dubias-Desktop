@@ -2,13 +2,14 @@
 // 运行：node tests/audit-layout.mjs；任一尺寸横向溢出、高级设置未展开或有页面错误时以非零退出码结束。
 import { _electron as electron } from 'playwright-core'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = path.join(root, 'tests', 'output', 'audit')
 fs.mkdirSync(outDir, { recursive: true })
-const userData = path.join(outDir, `audit-userdata-${Date.now()}`)
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'dubias-audit-'))
 const env = { ...process.env }
 delete env.ELECTRON_RUN_AS_NODE
 env.DUBIAS_USER_DATA = userData
@@ -121,6 +122,8 @@ try {
   console.error(`FAIL 布局审计流程异常中断：${error?.message || error}`)
 } finally {
   await app.close().catch(() => {})
+  await new Promise(r => setTimeout(r, 500))
+  try { fs.rmSync(userData, { recursive: true, force: true, maxRetries: 6, retryDelay: 400 }) } catch { /* 位于系统临时目录，尽力清理 */ }
 }
 
 console.log(failures ? `\n布局审计未通过（${failures} 处失败）` : '\n6 个尺寸场景全部通过，高级设置已展开且无页面错误')
