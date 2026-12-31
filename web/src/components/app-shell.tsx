@@ -14,6 +14,7 @@ import { WindowControls } from '@/components/window-controls'
 import { DetectorProgress } from '@/components/detector-progress'
 import { DisclaimerDialog, disclaimerAccepted } from '@/components/disclaimer-dialog'
 import { GuideDialog, guideSeen } from '@/components/guide-dialog'
+import { AgentAccessDialog } from '@/components/agent-access-dialog'
 import brandLogo from '@/assets/branding/logo.webp'
 import { LOCALES, useI18n, type Locale } from '@/i18n'
 import { plainText } from '@/plain'
@@ -106,6 +107,7 @@ export function AppShell({ detect }: { detect: ReactNode }) {
   const navRef = useRef<HTMLElement>(null)
   const [indicator, setIndicator] = useState<{ x: number; width: number } | null>(null)
   const [guideOpen, setGuideOpen] = useState(false)
+  const [agentOpen, setAgentOpen] = useState(false)
   const guide = plainText(locale)
   // 首次启动：使用须知确认之后展示一次新手指引；若上次在两步之间退出，则本次进入时补上。
   useEffect(() => {
@@ -226,6 +228,14 @@ export function AppShell({ detect }: { detect: ReactNode }) {
           <button type="button" className="fp-about-link" onClick={() => void native?.about()}>
             {locale === 'zh' ? '关于 Dubias 桌面版' : locale === 'zh-Hant' ? '關於 Dubias 桌面版' : 'About Dubias Desktop'}
           </button>
+          {native ? (
+            <>
+              {' · '}
+              <button type="button" className="fp-about-link" onClick={() => setAgentOpen(true)}>
+                {locale === 'zh' ? 'Agent 接入' : locale === 'zh-Hant' ? 'Agent 接入' : 'Agent API / MCP'}
+              </button>
+            </>
+          ) : null}
           {' · v'}
           {__APP_VERSION__}
           {' · '}
@@ -242,6 +252,7 @@ export function AppShell({ detect }: { detect: ReactNode }) {
         <>
           <DisclaimerDialog onAccepted={() => { if (!guideSeen()) setGuideOpen(true) }} />
           <GuideDialog open={guideOpen} onOpenChange={setGuideOpen} />
+          <AgentAccessDialog open={agentOpen} onOpenChange={setAgentOpen} />
         </>
       )}
     </div>

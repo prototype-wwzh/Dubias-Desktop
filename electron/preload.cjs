@@ -45,6 +45,10 @@ contextBridge.exposeInMainWorld('dubiasNative', {
   getInfo() {
     return ipcRenderer.invoke('dubias:info')
   },
+  /** 读取本机 Agent 接入信息（本地 HTTP API 地址与令牌、MCP 客户端配置片段）。 */
+  agentApiInfo() {
+    return ipcRenderer.invoke('dubias:agent-api')
+  },
   /** 自绘窗口控制按钮：最小化、最大化/还原、关闭，以及最大化状态订阅。 */
   windowControls: {
     minimize() {

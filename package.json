@@ -13,14 +13,16 @@
     "shared"
   ],
   "scripts": {
-    "dev": "bun run build:web && electron .",
+    "dev": "bun run build:agent && bun run build:web && electron .",
     "dev:web": "bun run --cwd web dev",
+    "build:agent": "bun agent/build.ts",
     "build:web": "bun run --cwd web build",
     "start": "electron .",
     "typecheck": "tsc --noEmit -p web/tsconfig.json",
-    "pack": "bun run build:web && electron-builder --dir",
-    "dist": "bun run build:web && electron-builder --win",
-    "test": "node tests/smoke.mjs"
+    "pack": "bun run build:agent && bun run build:web && electron-builder --dir",
+    "dist": "bun run build:agent && bun run build:web && electron-builder --win",
+    "test": "node tests/smoke.mjs",
+    "test:agent": "node tests/agent-api-mcp.mjs"
   },
   "devDependencies": {
     "electron": "45.8.3",
@@ -38,6 +40,8 @@
     },
     "files": [
       "electron/**/*",
+      "!electron/agent-api.cjs",
+      "!electron/mcp-server.cjs",
       "web/dist/**/*",
       "build/icon.ico",
       "build/icon.png",
@@ -45,6 +49,11 @@
       "LICENSE",
       "licenses/upstream-MIT.txt",
       "NOTICE.md"
+    ],
+    "extraResources": [
+      { "from": "electron/agent-api.cjs", "to": "agent/agent-api.cjs" },
+      { "from": "electron/mcp-server.cjs", "to": "agent/mcp-server.cjs" },
+      { "from": "web/public/data", "to": "agent/data" }
     ],
     "asar": true,
     "win": {

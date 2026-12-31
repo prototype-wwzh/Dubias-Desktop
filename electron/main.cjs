@@ -66,6 +66,9 @@ const MIME = {
 
 /** @type {BrowserWindow | null} */
 let mainWindow = null
+/** 本地 Agent HTTP API 服务实例（仅绑定 127.0.0.1）。 */
+let agentServer = null
+let agentServerError = ''
 /** 正在进行的网络请求：id → AbortController */
 const inflight = new Map()
 let requestSequence = 0
@@ -100,6 +103,7 @@ function bootstrap() {
     hardenSession()
     Menu.setApplicationMenu(null)
     createWindow()
+    void startAgentApiServer()
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -113,6 +117,7 @@ function bootstrap() {
   app.on('before-quit', () => {
     for (const entry of inflight.values()) entry.controller.abort()
     inflight.clear()
+    if (agentServer) void agentServer.close()
   })
 }
 
@@ -510,7 +515,71 @@ async function fetchWithSafeRedirects(initialUrl, init, policy) {
   }
 }
 
+// 与 web/src/lib/config.ts 的 PROFILES_STORAGE_KEY 保持一致：只读取出桌面已保存预设，在主进程内存里代跑，密钥不经过 HTTP 响应。
+const PROFILES_STORAGE_KEY = 'fingerpoint-detect-profiles-v1'
+
+async function loadDesktopProfilesForApi() {
+  if (!mainWindow || mainWindow.isDestroyed()) return []
+  try {
+    const raw = await mainWindow.webContents.executeJavaScript(
+      `(() => { try { return window.localStorage.getItem(${JSON.stringify(PROFILES_STORAGE_KEY)}) } catch { return null } })()`,
+      true,
+    )
+    if (typeof raw !== 'string' || !raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed && parsed.profiles) ? parsed.profiles : []
+  } catch {
+    return []
+  }
+}
+
+async function startAgentApiServer() {
+  if (process.env.DUBIAS_DISABLE_AGENT_API === '1') return
+  try {
+    const bundlePath = app.isPackaged
+      ? path.join(process.resourcesPath, 'agent', 'agent-api.cjs')
+      : path.join(__dirname, 'agent-api.cjs')
+    const dataDir = app.isPackaged
+      ? path.join(process.resourcesPath, 'agent', 'data')
+      : path.join(__dirname, '..', 'web', 'public', 'data')
+    const { createContext, startAgentHttpServer } = require(bundlePath)
+    const ctx = createContext({ dataDir, storeDir: app.getPath('userData'), version: app.getVersion() })
+    agentServer = await startAgentHttpServer({
+      ctx,
+      port: process.env.DUBIAS_API_PORT !== undefined ? Number(process.env.DUBIAS_API_PORT) : undefined,
+      loadDesktopProfiles: loadDesktopProfilesForApi,
+    })
+    agentServerError = ''
+  } catch (error) {
+    agentServer = null
+    agentServerError = error && error.message ? String(error.message) : String(error)
+  }
+}
+
 function registerIpc() {
+  ipcMain.handle('dubias:agent-api', (event) => {
+    if (!isTrustedSender(event.sender)) return null
+    const mcpScript = app.isPackaged
+      ? path.join(process.resourcesPath, 'agent', 'mcp-server.cjs')
+      : path.join(__dirname, 'mcp-server.cjs')
+    return {
+      running: Boolean(agentServer),
+      url: agentServer ? agentServer.url : '',
+      port: agentServer ? agentServer.port : 0,
+      token: agentServer ? agentServer.token : '',
+      error: agentServerError,
+      mcpConfig: {
+        mcpServers: {
+          dubias: {
+            command: process.execPath,
+            args: [mcpScript],
+            env: { ELECTRON_RUN_AS_NODE: '1' },
+          },
+        },
+      },
+    }
+  })
+
   ipcMain.on('dubias:net-open', (event, payload) => {
     if (!isTrustedSender(event.sender) || !payload || typeof payload !== 'object') return
     const { url, method, headers, body, redirect } = payload

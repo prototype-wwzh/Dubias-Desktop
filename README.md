@@ -34,7 +34,8 @@
 - **结果面板**：最接近的型号与置信度、库内排名、指纹色图、异常分布提示；可导出结果 JSON 与结果图片。
 - **样本库**：浏览 90 个型号的参考样本、指纹色图、最近邻型号与采集来源，支持搜索、筛选、排序与导出。
 - **桌面体验**：无边框窗口与可拖动标题栏、自绘最小化 / 最大化（还原）/ 关闭按钮（与页面同一层，提示气泡与菜单可正常浮在按钮之上）、窗口位置记忆、单实例、系统“另存为”导出、外链使用系统浏览器打开。
-- **零遥测**：不收集任何使用数据；除你主动填写的 API 接口外不发起外部请求。
+- **Agent 接入（MCP 与本地 HTTP API）**：支持让 AI Agent（Claude Desktop、WorkBuddy、Cursor 等）通过 **MCP** 自动发起检测、离线打分、拉取模型列表和管理非敏感配置；也支持其他软件通过桌面应用开放的**本地 HTTP API**（只监听 `127.0.0.1`，随机令牌鉴权）调用检测与设置能力。密钥只在当次请求内存中使用，配置档案永不保存 API Key。
+- **零遥测**：不收集任何使用数据；除你主动填写的 API 接口外不发起外部请求（MCP 与本地 API 使用的指纹库同样直接读本地内置文件，不从网上下载）。
 
 ### 截图
 
@@ -100,11 +101,17 @@ bun run dist           # 生成 NSIS 安装包与便携 zip（release/）
 | --- | --- |
 | `DUBIAS_USER_DATA=<目录>` | 使用独立的配置与缓存目录（绿色运行、自动化测试） |
 | `DUBIAS_DISABLE_GPU=1` | 关闭硬件加速后再启动（显卡驱动异常或远程桌面环境） |
+| `DUBIAS_API_PORT=<端口>` | 指定本地 Agent HTTP API 监听端口（默认 17365，被占用时自动顺延；设为 0 表示随机分配空闲端口） |
+| `DUBIAS_DISABLE_AGENT_API=1` | 关闭桌面应用启动时自带的本地 HTTP API 服务（不影响界面使用与独立 MCP） |
+| `DUBIAS_API_KEY=<密钥>` | 仅供 MCP 或本地 API 在调用方未显式传 `apiKey` 参数时读取的环境变量（由调用方自行在运行环境中设置，不会写入应用文件） |
 
 ### 目录结构
 
 ```
-electron/            主进程（窗口、app:// 协议、网络桥、下载、关于）与预加载脚本
+electron/            主进程（窗口、app:// 协议、网络桥、本地 Agent HTTP API 挂载）与预加载脚本
+agent/               Agent 接入源码（核心引擎封装 core.ts、本地 HTTP 服务 http.ts、stdio MCP mcp.ts、构建脚本 build.ts）
+electron/agent-api.cjs    由 agent/ 预编译出的自包含引擎包（已提交仓库，Node/Electron 可直接加载，无需安装额外依赖）
+electron/mcp-server.cjs   stdio MCP 启动入口脚本
 web/                 检测界面（React + Vite + Tailwind，源自上游 web/ 并做桌面适配）
   src/plain.ts       新手指引与大白话注解文案（简体中文 / 繁体中文 / 英文，其余语言回退英文）
   public/data/       内置压缩指纹库（90 个型号、4,393 条参考样本）
@@ -133,7 +140,9 @@ tests/               自动化测试（见下）
 node tests/smoke.mjs                      # 端到端冒烟：须知、新手指引、手动检测、自绘窗口按钮、初始空白默认配置、配置折叠、本地模拟接口 API 取样、网络桥错误透传与安全跳转、导出密钥保护、繁体/英文文案、主题、样本库、关闭重开后草稿自动恢复
 bun run tests/analyze-fixture.ts          # 引擎层自检：断言 3 条回答有效且首选命中夹具来源型号，失败以非零退出码结束
 node tests/audit-layout.mjs               # 布局审计：三档尺寸及实际展开“高级设置”后的横向溢出检查，溢出、页面报错或高级设置未展开时以非零退出码结束
-DUBIAS_EXE=release/win-unpacked/Dubias.exe node tests/smoke.mjs   # 对打包成品执行同一套冒烟
+node tests/agent-api-mcp.mjs              # Agent 接入测试：本地 HTTP 鉴权与防浏览器调用、四协议自动检测、档案零 Key 落盘、预设脱敏、MCP 全部工具与免 Node 运行模式、产物密钥扫描（失败以非零退出码结束）
+DUBIAS_EXE=release/win-unpacked/Dubias.exe node tests/smoke.mjs   # 对打包成品执行冒烟
+DUBIAS_EXE=release/win-unpacked/Dubias.exe node tests/agent-api-mcp.mjs   # 对打包成品执行 Agent 接入测试（含安装目录普通文件 MCP 与免 Node 模式）
 ```
 
 说明：
@@ -144,10 +153,97 @@ DUBIAS_EXE=release/win-unpacked/Dubias.exe node tests/smoke.mjs   # 对打包成
 - `tests/fixtures/replies.json` 是从上游参考样本中截取的少量数字序列，仅用于验证打分链路；
 - 测试启动参数带有 `--no-sandbox`，用于在受限的 CI / 沙箱环境中运行测试实例；正式安装版保留 Electron 的完整沙箱。本机运行 Electron 测试前若环境变量 `ELECTRON_RUN_AS_NODE` 被设置，测试脚本会自动移除它。
 
+## Agent 接入（MCP 与本地 API）
+
+桌面版内置两种供外部 Agent 和软件调用的方式，共用同一套打分引擎与本地内置指纹库（90 个型号），**不会联网下载指纹数据，也不会在代码、安装包或配置档案文件中写入你的 API Key**。
+
+![Agent 接入设置弹窗](docs/screenshots/agent-access.png)
+
+### 方式一：MCP（推荐 AI Agent 使用）
+
+MCP 使用标准输入输出（stdio）与客户端通信，**不需要打开桌面窗口、不监听任何网络端口**，可以直接在你电脑上的 Node.js 或桌面应用自带的运行时里独立运行。
+
+1. **一键复制配置**：打开 Dubias 桌面版 → 拉到底部页脚 → 点 **「Agent 接入」** → 在「方式二：MCP」里点「复制」。弹窗里已经自动填好当前安装路径和可执行程序路径，直接合并进你 AI 客户端的 MCP 配置文件（如 Claude Desktop 的 `claude_desktop_config.json` 或 WorkBuddy / Cursor 的 `mcp.json` 的 `mcpServers` 部分）后重启客户端即可。
+2. 配置内容形如（界面会自动填好真实绝对路径；由于使用 `ELECTRON_RUN_AS_NODE=1` 调用应用自带的运行时，**即使电脑没有安装 Node.js 也能运行**）：
+
+```json
+{
+  "mcpServers": {
+    "dubias": {
+      "command": "C:\\Users\\<你的用户名>\\AppData\\Local\\Programs\\Dubias\\Dubias.exe",
+      "args": ["C:\\Users\\<你的用户名>\\AppData\\Local\\Programs\\Dubias\\resources\\agent\\mcp-server.cjs"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
+```
+
+- 如果电脑已安装 Node.js 18+/22+，也可以直接写 `"command": "node"`、去掉 `env` 中的 `ELECTRON_RUN_AS_NODE`（源码仓库运行时直接指向 `electron/mcp-server.cjs` 即可，无需先构建）。
+- 独立 MCP 默认把非敏感配置档案保存在 `%APPDATA%\Dubias\api-profiles.json`（可用环境变量 `DUBIAS_USER_DATA` 指定其他目录）。
+
+**MCP 提供的 7 个工具**：
+
+| 工具名 | 作用 | 是否需要 API Key |
+| --- | --- | --- |
+| `dubias_analyze_replies` | 纯本地离线给已有模型回答打分（不调接口、零费用） | 不需要 |
+| `dubias_list_reference_models` | 列出内置 90 个参考型号（支持关键字过滤） | 不需要 |
+| `dubias_detect_model` | 对指定接口模型自动出题、取样、打分；支持四协议、`profile` 档案名或 `desktopProfileId` 桌面预设 | 按场景（本地打分不需要；联网检测可用当次 `apiKey`、环境变量或桌面预设代跑） |
+| `dubias_list_models` | 拉取指定接口的可用模型列表 | 需要（当次传入或环境变量） |
+| `dubias_list_profiles` / `dubias_save_profile` / `dubias_delete_profile` | 查看、保存、删除**非敏感**配置档案（保存时忽略并拒绝落盘 API Key） | 不需要（保存时也不会存 Key） |
+
+### 方式二：本地 HTTP API（推荐其他软件 / 脚本接入）
+
+桌面应用启动后会自动在本机开启一个 HTTP 服务，供其他需要 API 接入的软件调用：
+
+- **监听地址**：只绑定回环地址 `127.0.0.1`（局域网其他电脑无法连接）。默认端口 `17365`（被占用时自动向后顺延），实际端口与访问令牌保存在 `%APPDATA%\Dubias\agent-api.json`，也可在界面「Agent 接入」弹窗直接查看和复制。
+- **鉴权与防护**：除 `GET /v1/health` 探活外，所有接口都必须携带请求头 `Authorization: Bearer <访问令牌>`（常量时间比较）；带浏览器 `Origin` 头的请求一律拒绝（403）、不开放 CORS（防本机网页偷偷调用）、请求体限 2 MiB、最多 2 个检测任务并发执行。
+- 如需完全关闭这个 HTTP 服务（例如只在隔离环境使用桌面界面），设置环境变量 `DUBIAS_DISABLE_AGENT_API=1` 后启动软件即可。
+
+**HTTP 接口列表**（请求与响应均为 JSON）：
+
+| 方法与路径 | 说明 |
+| --- | --- |
+| `GET /v1/health` | 健康检查（唯一无需令牌的接口，不返回任何敏感信息） |
+| `GET /v1/reference/models` | 返回内置参考型号库列表 |
+| `POST /v1/analyze` | 本地离线打分，请求体 `{ "outputs": [{ "text": "...", "expected_count": 300 }, ...], "allowPartial": true }` |
+| `POST /v1/models` | 拉取模型列表，请求体 `{ "baseUrl": "...", "apiKey": "...", "format": "openai" }`（`format` 支持 `openai` / `responses` / `anthropic` / `gemini`） |
+| `POST /v1/detect` | 提交实时检测任务；默认立即返回 `202` 和 `taskId`，加查询参数 `?wait_ms=90000` 可同步等待最长 90 秒直接拿到结果 |
+| `GET /v1/tasks`、`GET /v1/tasks/{id}` | 查询任务列表或单个任务进度与结果（支持 `?wait_ms=` 长轮询；内存保留最近 50 个任务） |
+| `POST /v1/tasks/{id}/cancel` | 取消正在运行的检测任务 |
+| `GET /v1/profiles`、`POST /v1/profiles`、`DELETE /v1/profiles/{name}` | 管理非敏感命名配置档案（`POST` 保存接口地址、模型名、协议等参数；**永不保存 `apiKey`**） |
+| `GET /v1/desktop-profiles` | 读取桌面界面里保存的配置预设，**返回时强制隐去明文密钥**（只给 `hasApiKey` 布尔值） |
+
+`POST /v1/detect` 支持三种指定配置的方式（三选一）：
+1. 直接传参：`{ "baseUrl": "https://api.example.com/v1", "apiKey": "当次密钥", "model": "模型名", "format": "openai", "rounds": 1 }`；
+2. 用命名档案 + 当次密钥：`{ "profile": "我的档案名", "apiKey": "当次密钥" }`（档案里只存地址与参数，密钥当次给）；
+3. 借用桌面已存预设：`{ "desktopProfileId": "预设的id" }` —— **密钥由桌面主进程在内存里直接交给引擎发往该预设的接口地址，全程不经过 HTTP 响应、不写入任何新文件**。
+
+调用示例（`TOKEN` 替换为弹窗或 `agent-api.json` 里的令牌）：
+
+```bash
+# 1. 纯本地离线打分（最轻量，不消耗任何 API 额度）
+curl -X POST http://127.0.0.1:17365/v1/analyze \
+  -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" \
+  -d '{"outputs":[{"text":"12, 47, 203, ...","expected_count":300}]}'
+
+# 2. 实时检测（同步等待最多 90 秒）
+curl -X POST "http://127.0.0.1:17365/v1/detect?wait_ms=90000" \
+  -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" \
+  -d '{"baseUrl":"https://api.example.com/v1","apiKey":"<你的密钥>","model":"gpt-5","format":"openai"}'
+```
+
+### 密钥安全边界（重要）
+
+- **不在代码与安装包里**：仓库源码、测试和编译出的 `agent-api.cjs` 不包含任何真实密钥；自动化测试会把测试专用标记密钥注入检测流程后，反向扫描源码文件、`app.asar` 和 `agent-api.cjs`，断言零残留。
+- **档案不落 Key**：`api-profiles.json` 永不写入 `apiKey`；保存时即使调用方传了 `apiKey` 也会忽略并在磁盘写入后自检；自定义请求头复用上游 `headerOverrides` 规则，`Authorization`、`x-api-key` 等密钥头会被直接拒绝，无法借请求头变相存密钥。
+- **错误也脱敏**：上游接口若在 401/500 报错信息里回显你的密钥，返回给调用方的错误文本也会把密钥替换为 `[REDACTED]`，并过滤常见的 `sk-...` 与 `Bearer ...` 格式。
+- **令牌要妥善保管**：本地访问令牌保存在 `%APPDATA%\Dubias\agent-api.json`（仅本机当前用户可读）。拥有令牌的本地程序虽然**读不到**你的明文 Key，但可以**借用**桌面已存预设去请求对应接口地址（间接消耗该接口额度）。请只把令牌配置给你信任的软件，不要上传或分享。
+- **隐私口径不变**：桌面界面原有的“当前填写草稿自动记忆”和手动点「保存」的界面预设仍保存在 `%APPDATA%\Dubias` 的本地存储中（与网页版行为一致）；新增的 MCP 与本地 API 档案层则不存任何密钥。
+
 ## 隐私
 
-- 指纹比对、配置预设、当前草稿、主题与使用须知确认状态均保存在本机用户数据目录（`%APPDATA%\Dubias`）；
-- 当前填写的 API Key 与配置字段会以明文自动保存在本机用户数据目录，关闭重开后自动恢复；点「保存」还会把它加入本机配置预设列表。API Key 只会由本机直接发往你所填写的接口，不会上传到任何第三方；除向你所填写的接口发起请求外，应用不进行任何网络访问；
+- 指纹比对、界面配置预设、当前草稿、主题与使用须知确认状态均保存在本机用户数据目录（`%APPDATA%\Dubias`）；
+- 界面当前填写的 API Key 与配置字段会以明文自动保存在本机用户数据目录，关闭重开后自动恢复；点「保存」还会把它加入界面配置预设列表（如需完全不在磁盘保留密钥，可不在界面填写 Key、改用 MCP 或本地 API 当次传参）。API Key 只会由本机直接发往你填写的接口，不会上传到任何第三方；除向你所填写的接口发起请求外，应用不进行任何网络访问；
 - 导出配置文件默认不写入 API Key（自定义请求头如有仍会明文写入）；在确认弹窗中选择「包含 API Key 导出」时，导出的 JSON 内 `apiKey` 为明文，请妥善保管、勿随意外发；
 - 外部链接一律交给系统默认浏览器打开，应用内不加载任何远程页面。
 

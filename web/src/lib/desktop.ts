@@ -31,6 +31,15 @@ export interface NativeInfo {
   packaged: boolean
 }
 
+export interface AgentApiInfo {
+  running: boolean
+  url: string
+  port: number
+  token: string
+  error: string
+  mcpConfig: { mcpServers: { dubias: { command: string; args: string[]; env: Record<string, string> } } }
+}
+
 export interface WindowControlsBridge {
   minimize(): void
   toggleMaximize(): void
@@ -49,6 +58,7 @@ interface NativeBridge {
   openExternal(url: string): void
   about(): Promise<void>
   getInfo(): Promise<NativeInfo | null>
+  agentApiInfo(): Promise<AgentApiInfo | null>
   windowControls: WindowControlsBridge
 }
 
