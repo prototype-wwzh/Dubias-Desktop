@@ -1,0 +1,9 @@
+node_modules/
+web/dist/
+web/.generated/
+release/
+*.tsbuildinfo
+*.log
+.DS_Store
+tests/output/
+*.miora

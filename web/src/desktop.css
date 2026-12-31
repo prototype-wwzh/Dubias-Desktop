@@ -1,0 +1,157 @@
+/* 桌面版（Electron，无边框窗口）专属样式：顶栏同时充当窗口标题栏，右上角为自绘窗口控制按钮。 */
+
+:root {
+  /* 三枚窗口控制按钮的总宽度（3 × 46px），顶栏内容据此在右侧留白。 */
+  --fp-caption-width: 138px;
+}
+
+.is-desktop .fp-topbar {
+  -webkit-app-region: drag;
+  user-select: none;
+  cursor: default;
+}
+
+.is-desktop .fp-topbar a,
+.is-desktop .fp-topbar button,
+.is-desktop .fp-topbar [role='button'],
+.is-desktop .fp-topbar input {
+  -webkit-app-region: no-drag;
+}
+
+/* 顶栏右侧为窗口控制按钮留出空间；窗口宽于 1440px 时内容列居中，多出的半边宽度已自然避开按钮，只需补足差额。 */
+.is-desktop .fp-topbar-inner {
+  padding-right: max(2rem, calc(var(--fp-caption-width) + 16px - max(0px, (100vw - 1440px) / 2)));
+}
+
+/* 自绘窗口控制按钮：绝对定位在顶栏最右侧，与页面处于同一绘制层。 */
+.fp-window-controls {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  height: var(--fp-topbar-height);
+  -webkit-app-region: no-drag;
+}
+
+.fp-window-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--foreground);
+  cursor: default;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.fp-window-control:hover {
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+
+.fp-window-control:active {
+  background: color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+
+.fp-window-control[data-action='close']:hover {
+  background: #c42b1c;
+  color: #ffffff;
+}
+
+.fp-window-control[data-action='close']:active {
+  background: #c83c30;
+  color: #ffffff;
+}
+
+.fp-window-control:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -3px;
+}
+
+.fp-window-control svg {
+  display: block;
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+}
+
+/* 页脚里的“关于”入口做成文字按钮，外观与正文一致。 */
+.fp-about-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.fp-about-link:hover {
+  color: var(--foreground);
+}
+
+.fp-about-link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* 桌面端没有触屏，恢复精细指针下的紧凑间距。 */
+.is-desktop .fp-footer {
+  padding-bottom: 1.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fp-window-control {
+    transition: none;
+  }
+}
+
+/* 大白话注解与新手引导。 */
+.fp-howto {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  border: 1px dashed color-mix(in oklab, var(--primary) 35%, var(--border));
+  border-radius: var(--radius-card);
+  background: color-mix(in oklab, var(--primary) 5%, transparent);
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.fp-howto svg {
+  margin-top: 0.2rem;
+}
+
+.fp-plain-reading {
+  margin: 0;
+  padding: 0.75rem 0.875rem;
+  border-left: 3px solid color-mix(in oklab, var(--primary) 55%, transparent);
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: color-mix(in oklab, var(--primary) 5%, transparent);
+}
+
+.fp-guide-step {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+}

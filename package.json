@@ -1,0 +1,83 @@
+{
+  "name": "dubias-desktop",
+  "productName": "Dubias",
+  "version": "1.0.0",
+  "description": "Dubias 桌面版：在本机判断 API 或聊天模型背后的真实型号，中文界面，离线打分。",
+  "author": "Dubias Desktop Contributors",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": false,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "workspaces": [
+    "web",
+    "shared"
+  ],
+  "scripts": {
+    "dev": "bun run build:web && electron .",
+    "dev:web": "bun run --cwd web dev",
+    "build:web": "bun run --cwd web build",
+    "start": "electron .",
+    "typecheck": "tsc --noEmit -p web/tsconfig.json",
+    "pack": "bun run build:web && electron-builder --dir",
+    "dist": "bun run build:web && electron-builder --win",
+    "test": "node tests/smoke.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.66.1",
+    "typescript": "^7.0.2"
+  },
+  "build": {
+    "appId": "io.dubias.desktop",
+    "productName": "Dubias",
+    "copyright": "Dubias Desktop Contributors; based on Dubias (MIT) by Ikaleio and contributors",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "web/dist/**/*",
+      "build/icon.ico",
+      "build/icon.png",
+      "package.json",
+      "LICENSE",
+      "LICENSE.upstream",
+      "NOTICE.md"
+    ],
+    "asar": true,
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-${version}-win-${arch}-portable.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Dubias",
+      "artifactName": "${productName}-Setup-${version}.${ext}",
+      "installerLanguages": [
+        "zh_CN"
+      ],
+      "language": "2052",
+      "uninstallDisplayName": "Dubias 模型检测"
+    }
+  }
+}
