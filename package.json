@@ -43,7 +43,7 @@
       "build/icon.png",
       "package.json",
       "LICENSE",
-      "LICENSE.upstream",
+      "licenses/upstream-MIT.txt",
       "NOTICE.md"
     ],
     "asar": true,

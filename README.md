@@ -167,6 +167,6 @@ DUBIAS_EXE=release/win-unpacked/Dubias.exe node tests/smoke.mjs   # 对打包成
 - **禁止销售**：未经作者书面许可，不得出售、转售、出租、收费分发本软件原版或修改版，也不得打包进付费合集、付费资源库等收费商品中销售或提供。
 - **禁止抄袭（禁止冒充原创与抹除来源）**：不得删除或篡改版权、许可证与上游署名；不得冒称原创或替换署名发布；未经作者书面许可，不得把修改版重新包装成独立软件产品向不特定公众公开发布（内部使用与向本仓库提交贡献不受此限）。
 
-其中来自上游 [Ikaleio/dubias](https://github.com/Ikaleio/dubias) 的引擎（`shared/`）、参考指纹数据与上游原始代码和素材（MIT，Copyright (c) 2026 xqy2006）仍按 **上游 MIT 许可证**授权，上游许可赋予这些原始部分的权利不受上述条款限制；上游许可证原文见 [`LICENSE.upstream`](LICENSE.upstream)，使用范围、改动清单与许可关系说明见 [`NOTICE.md`](NOTICE.md)。检测结果免责条款见 `LICENSE` 第 5 节。
+其中来自上游 [Ikaleio/dubias](https://github.com/Ikaleio/dubias) 的引擎（`shared/`）、参考指纹数据与上游原始代码和素材（MIT，Copyright (c) 2026 xqy2006）仍按 **上游 MIT 许可证**授权，上游许可赋予这些原始部分的权利不受上述条款限制；上游许可证原文见 [`licenses/upstream-MIT.txt`](licenses/upstream-MIT.txt)，使用范围、改动清单与许可关系说明见 [`NOTICE.md`](NOTICE.md)。检测结果免责条款见 `LICENSE` 第 5 节。
 
 界面依赖的第三方组件与字体许可见 `NOTICE.md` 及 `web/package.json`。

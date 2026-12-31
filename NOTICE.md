@@ -5,7 +5,7 @@
 本应用的检测引擎、指纹参考库与界面设计来自开源项目 **Dubias**：
 
 - 仓库：<https://github.com/Ikaleio/dubias>
-- 许可证：MIT（原文见 [`LICENSE.upstream`](./LICENSE.upstream)，Copyright (c) 2026 xqy2006）
+- 许可证：MIT（原文见 [`licenses/upstream-MIT.txt`](./licenses/upstream-MIT.txt)，Copyright (c) 2026 xqy2006）
 - 网页版：<https://lm.ikale.io>
 
 ## 本仓库使用的上游内容
@@ -35,9 +35,9 @@
 
 ## 许可结构说明
 
-- **上游 MIT 部分**：`shared/` 中的上游打分引擎与协议实现、参考指纹数据、上游原始代码与品牌素材按上游 MIT 许可证授权（原文见 [`LICENSE.upstream`](./LICENSE.upstream)，Copyright (c) 2026 xqy2006）。上游 MIT 许可证授予的权利不因本仓库自定义条款而缩减。
+- **上游 MIT 部分**：`shared/` 中的上游打分引擎与协议实现、参考指纹数据、上游原始代码与品牌素材按上游 MIT 许可证授权（原文见 [`licenses/upstream-MIT.txt`](./licenses/upstream-MIT.txt)，Copyright (c) 2026 xqy2006）。上游 MIT 许可证授予的权利不因本仓库自定义条款而缩减。
 - **桌面版整体与新增、修改部分**：桌面版整体编排、主进程桌面外壳（`electron/`）、新增的桌面组件与大白话文案、桌面适配修改部分按根目录 [`LICENSE`](./LICENSE)（Dubias Desktop 免费使用许可证）授权：个人与团队免费使用（含内部工作用途），禁止销售与冒充原创。
-- `package.json` 的 `license` 字段写为 `SEE LICENSE IN LICENSE`（SPDX 规范中引用自定义许可证文件的标准写法）；安装包内同样包含 `LICENSE`、`LICENSE.upstream` 与 `NOTICE.md`。
+- `package.json` 的 `license` 字段写为 `SEE LICENSE IN LICENSE`（SPDX 规范中引用自定义许可证文件的标准写法）；安装包内同样包含 `LICENSE`、`licenses/upstream-MIT.txt` 与 `NOTICE.md`。
 
 ## 第三方组件
 
